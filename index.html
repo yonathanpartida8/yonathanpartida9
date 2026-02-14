@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Para ti mi tiquita ❤️</title>
+<style>
+  /* Reset y Base */
+  html, body { margin: 0; padding: 0; height: 100%; background: #000; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Pantalla de Inicio (Overlay) */
+  #overlay {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle, rgba(20,0,10,0.9) 0%, #000 100%);
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 100; transition: opacity 0.8s ease; cursor: pointer;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  .btn-enter {
+    padding: 15px 40px; border: 2px solid #ff3399; color: #fff; background: rgba(0,0,0,0.5);
+    font-size: 1.5rem; border-radius: 50px; text-transform: uppercase; letter-spacing: 2px;
+    box-shadow: 0 0 20px #ff3399; transition: transform 0.2s, box-shadow 0.2s;
+    animation: pulseBtn 2s infinite;
+  }
+  @keyframes pulseBtn { 0% { box-shadow: 0 0 20px #ff3399; } 50% { box-shadow: 0 0 40px #ff3399, 0 0 10px #fff; } 100% { box-shadow: 0 0 20px #ff3399; } }
+
+</style>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+</script>
+</head>
+<body>
+
+<div id="overlay">
+  <button class="btn-enter">TE AMO ❤️</button>
+  <p style="color: #aaa; margin-top: 20px; font-size: 0.9rem;">(TIQUITA PECHOCHA)</p>
+</div>
+
+<canvas id="c"></canvas>
+
+<div class="player" id="player">
+  <button class="btn-play" id="playBtn">⏸️</button>
+  <div class="progress-container" id="progressContainer">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+  <div class="time-display" id="timeDisplay">0:00 / 0:00</div>
+</div>
+
+<audio id="audio" loop>
+  <source src="https://www.dropbox.com/scl/fi/qfv28rqu6b36jwusao4x4/Love.MP3?rlkey=ptjd053374f028aa4jfcfrfxn&st=1j0j51eo&raw=1" type="audio/mpeg">
+</audio>
+
+<script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+  import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+  import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+  import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+  /* ================= CONFIGURACIÓN ================= */
+  const WORDS = [
+"Hermosa 😍","Preciosa 💖","Mi Vida ✨","Te Amo ❤️","Encanto 🌸","Única 💎","Dulce 🍭","Radiante ☀️","Mi Cielo 🌌","Perfecta 👌",
+"Princesa 👑","Divina 🥰","Elegante 💃","Maravillosa 🌟","Mi Paz 🕊️","Increíble 🤩","Soñada 💭","Mi Tesoro 🏆","Arte 🎨","Mi Hogar 🏠",
+"Luz ✨","Amor Mío 💑","Mi Todo 🌎","Especial 🎁","Mágica 🪄",
+
+"Mi Corazoncito 💗","Mi Razón de Sonreír 😊","Mi Estrellita ⭐","Mi Sueño Hecho Realidad 🌙","Mi Casualidad Favorita 🍀",
+"Mi Bonita 🌹","Mi Angelito 😇","Mi Alegría 🌈","Mi Latido ❤️‍🔥","Mi Inspiración 🎶","Mi Sonrisa Favorita 😄",
+"Mi Pensamiento Bonito 💭💖","Mi Tiquita 🫂","Mi Personita Favorita 💞","Mi Destino Bonito 🧭","Mi Cariñito 🥹",
+"Mi Consentida 🍓","Mi Chispa ✨","Mi Dulzura 🍯","Mi Fantasía Bonita 🦋","Mi Besito al Aire 😘","Mi Abracito Virtual 🤗",
+"Mi Motivo Bonito 🌷","Mi Paz Mental 🌿","Mi Amor Eterno ♾️❤️","Mi Todo Bonito 🌸","Mi Felicidad Diaria ☀️",
+"Mi Universo Entero 🌌","Mi Suerte Bonita 🍀💖","Mi Princesita Consentida 👑💗","Mi Corazón Feliz 💓","Mi Lado Más Bonito 💫",
+"Mi Poema Favorito 📜💖","Mi Canción Favorita 🎧💗","Mi Milagrito ✨🙏","Mi Ternurita 🧸💖","Mi Lunita 🌙💗",
+"Mi Rayito de Sol ☀️💖","Mi Pedacito de Cielo 🌌💗","Mi Amor Bonito 💞","Mi Vida Enterita 💖","Mi Corazón Contento 💓✨",
+"Mi Dulce Favorito 🍬💗","Mi Pensamiento Diario 💭💞","Mi Ilusión Bonita 🌠💗","Mi Paz Bonita 🕊️💖",
+"Mi Abrazo Favorito 🫂💗","Mi Sonrisita Bonita 😊💖","Mi Pechocha 😊💖🫂","Mi Bebe 💗🤍✨️🫂",
+"Te Amo Muchote 💗🤍✨️🫂","Te Amo Un Chingo 💗🤍✨️🫂","Me Encantas 💗🤍✨️🫂","Tiquita Bebe 💗🤍✨️🫂",
+
+"Mi Cosita Bonita 🥹💖","Mi Amorcito Rico 💞✨","Mi Vida Bonita 🌸💗","Mi Corazón Llenito 💓🌷","Mi Personita Especial 💝",
+"Mi Chiquitita Bonita 🧸💗","Mi Dulce Amor 🍓💖","Mi Estrella Favorita ⭐💗","Mi Cielito Lindo 🌌💖","Mi Pedacito de Amor 💞",
+"Mi Cariño Bonito 🌷💗","Mi Todo Precioso 💎💖","Mi Amor Del Bueno 💗✨","Mi Tesoro Bonito 🏆💖","Mi Luz Bonita ✨💗",
+"Mi Amorcito Hermoso 😍💖","Mi Corazoncito Lindo 💓🌸","Mi Vida Hermosa 💗✨","Mi Amor Precioso 💖✨",
+"Mi Reina Bonita 👑💗","Mi Nena Bonita 🥹💖","Mi Chiquita Hermosa 💞","Mi Bonita Consentida 🍓💗",
+"Mi Dulzura Bonita 🍯💖","Mi Magia Bonita 🪄💗","Mi Universo Bonito 🌌💖","Mi Alegría Bonita 🌈💗",
+"Mi Vida Entera 💖✨","Mi Destino Hermoso 🧭💗","Mi Amor Bonito Bonito 💞✨","Mi Ternura Bonita 🧸💗",
+"Mi Amor Infinito ♾️💖","Mi Razón Bonita 🌷💗","Mi Felicidad Bonita ☀️💖","Mi Todo Hermoso 🌎💗",
+"Mi Amor De Mi Vida 💞✨","Mi Chispa Bonita ✨💗","Mi Paz Hermosa 🕊️💖","Mi Cariño Infinito 💗♾️",
+"Mi Amor Para Siempre 💞♾️","Mi Bonita Para Siempre 🌸💗","Mi Amor Eterno Bonito 💖♾️",
+"Mi Vida Para Siempre 💗✨","Mi Amor Lindo Lindo 💞💗","Mi Corazoncito Feliz 💓💖",
+"Mi Amor Chiquito 💗✨","Mi Cosita Hermosa 🥹💖","Mi Todo Chiquito 💞✨",
+"Mi Amor Que Amo 💗💖","Mi Razón De Todo 💞✨","Mi Amor Más Bonito 💗🌸",
+"Mi Amor Que Me Hace Feliz 💓✨","Mi Amor De Mis Sueños 🌙💖"
+];
+  const CENTRAL_TEXT = "TE AMO\n MUCHO, MARISSA";
+  
+  // Escena
+  const canvas = document.querySelector('#c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ReinhardToneMapping;
+  
+  const scene = new THREE.Scene();
+  // Niebla ligera para profundidad
+  scene.fog = new THREE.FogExp2(0x050011, 0.0015); 
+
+  const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+  camera.position.set(0, 20, 500);
+
+  // Controles Orbitales (Suaves)
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.05;
+  controls.autoRotate = true;
+  controls.autoRotateSpeed = 0.5;
+  controls.minDistance = 150;
+  controls.maxDistance = 800;
+  controls.enablePan = false;
+
+  /* ================= LUCES ================= */
+  const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+  scene.add(ambientLight);
+
+  const pointLight = new THREE.PointLight(0xff3399, 2, 1000);
+  pointLight.position.set(0, 0, 0);
+  scene.add(pointLight);
+
+  // Luces de borde para resaltar el cristal
+  const dirLight1 = new THREE.DirectionalLight(0xffffff, 1);
+  dirLight1.position.set(1, 1, 1);
+  scene.add(dirLight1);
+  
+  const dirLight2 = new THREE.DirectionalLight(0x66ccff, 0.8);
+  dirLight2.position.set(-1, -0.5, -1);
+  scene.add(dirLight2);
+
+  /* ================= OBJETOS ================= */
+  
+  // 1. Corazón de Cristal (Geometría personalizada)
+  function createHeartGeometry() {
+    const x = 0, y = 0;
+    const shape = new THREE.Shape();
+    shape.moveTo(x + 25, y + 25);
+    shape.bezierCurveTo(x + 25, y + 25, x + 20, y, x, y);
+    shape.bezierCurveTo(x - 30, y, x - 30, y + 35, x - 30, y + 35);
+    shape.bezierCurveTo(x - 30, y + 55, x - 10, y + 77, x + 25, y + 95);
+    shape.bezierCurveTo(x + 60, y + 77, x + 80, y + 55, x + 80, y + 35);
+    shape.bezierCurveTo(x + 80, y + 35, x + 80, y, x + 50, y);
+    shape.bezierCurveTo(x + 35, y, x + 25, y + 25, x + 25, y + 25);
+    
+    const extrudeSettings = { 
+      depth: 15, 
+      bevelEnabled: true, bevelSegments: 3, steps: 2, 
+      bevelSize: 3, bevelThickness: 3 
+    };
+    const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+    geometry.center();
+    geometry.rotateZ(Math.PI); // Corregir orientación
+    return geometry;
+  }
+
+  const heartGeo = createHeartGeometry();
+  const heartMat = new THREE.MeshPhysicalMaterial({
+    color: 0xff0055,
+    emissive: 0x550022,
+    emissiveIntensity: 0.2,
+    metalness: 0.1,
+    roughness: 0.1,
+    transmission: 0.6, // Efecto vidrio
+    thickness: 10,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.1
+  });
+  
+  const heartMesh = new THREE.Mesh(heartGeo, heartMat);
+  heartMesh.scale.set(2, 2, 2);
+  scene.add(heartMesh);
+
+  // 2. Texto Central (Sprite mejorado)
+  function makeTextSprite(message, size = 100, color = '#ffffff') {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const lines = message.split('\n');
+    canvas.width = 1024;
+    canvas.height = 512;
+    
+    ctx.font = `bold ${size}px Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    
+    ctx.shadowColor = '#ff0099';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = color;
+    
+    lines.forEach((line, i) => {
+        const offset = (i - (lines.length-1)/2) * (size * 1.2);
+        ctx.fillText(line, canvas.width/2, canvas.height/2 + offset);
+    });
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  }
+
+  const centerText = makeTextSprite(CENTRAL_TEXT, 120);
+  centerText.position.z = 40;
+  centerText.scale.set(160, 80, 1);
+  scene.add(centerText);
+
+  // 3. Nube de Palabras Orbitando
+  const wordsGroup = new THREE.Group();
+  scene.add(wordsGroup);
+
+  WORDS.forEach((word) => {
+    const sprite = makeTextSprite(word, 60, `hsl(${Math.random()*60 + 300}, 100%, 85%)`);
+    const radius = 180 + Math.random() * 200;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    
+    sprite.position.set(
+      radius * Math.sin(phi) * Math.cos(theta),
+      radius * Math.cos(phi),
+      radius * Math.sin(phi) * Math.sin(theta)
+    );
+    sprite.scale.set(60, 30, 1);
+    sprite.userData = { 
+        radius: radius, 
+        speed: (Math.random() * 0.002 + 0.0005) * (Math.random() < 0.5 ? 1 : -1),
+        angle: theta,
+        yOffset: phi
+    };
+    wordsGroup.add(sprite);
+  });
+
+  // 4. Partículas de Fondo (Estrellas)
+  const starGeo = new THREE.BufferGeometry();
+  const starCount = 3000;
+  const starPos = new Float32Array(starCount * 3);
+  for(let i=0; i<starCount*3; i++) {
+    starPos[i] = (Math.random() - 0.5) * 2000;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2, transparent: true, opacity: 0.8 });
+  const stars = new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  /* ================= POST-PROCESADO (GLOW) ================= */
+  const renderScene = new RenderPass(scene, camera);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85);
+  bloomPass.threshold = 0;
+  bloomPass.strength = 1.2; // Intensidad del brillo
+  bloomPass.radius = 0.5;
+
+  const composer = new EffectComposer(renderer);
+  composer.addPass(renderScene);
+  composer.addPass(bloomPass);
+
+  /* ================= ANIMACIÓN ================= */
+  let time = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    time += 0.01;
+
+    controls.update();
+
+    // Latido del corazón (función matemática para latido real)
+    const scale = 2 + 0.15 * Math.pow(Math.sin(time * 3), 63); // Latido rápido y seco
+    // O un latido más suave:
+    const beat = Math.sin(time * 4) * 0.1 + 2;
+    heartMesh.scale.set(beat, beat, beat);
+    heartMesh.rotation.y = Math.sin(time * 0.5) * 0.2;
+
+    // Texto central flotando
+    centerText.position.y = Math.sin(time) * 2;
+    
+    // Palabras orbitando
+    wordsGroup.children.forEach(word => {
+        word.userData.angle += word.userData.speed;
+        const r = word.userData.radius;
+        const yOff = word.userData.yOffset;
+        // Movimiento esférico simple
+        word.position.x = r * Math.sin(yOff) * Math.cos(word.userData.angle);
+        word.position.z = r * Math.sin(yOff) * Math.sin(word.userData.angle);
+        // Hacemos que miren siempre a la cámara
+        // (Los sprites lo hacen automático, pero esto asegura la orientación si cambiamos a Mesh)
+    });
+
+    // Rotación suave del fondo
+    stars.rotation.y += 0.0002;
+
+    composer.render();
+  }
+
+  /* ================= UI & LOGIC ================= */
+  // Ajuste de ventana
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Lógica de inicio y audio
+  const overlay = document.getElementById('overlay');
+  const btnEnter = document.querySelector('.btn-enter');
+  const player = document.getElementById('player');
+  const audio = document.getElementById('audio');
+  const playBtn = document.getElementById('playBtn');
+  const progressBar = document.getElementById('progressBar');
+  const progressContainer = document.getElementById('progressContainer');
+  const timeDisplay = document.getElementById('timeDisplay');
+
+  let isPlaying = false;
+
+  function startExperience() {
+    overlay.classList.add('hidden');
+    player.classList.add('visible');
+    
+    audio.play().then(() => {
+      isPlaying = true;
+    }).catch(e => console.log("Audio block:", e));
+    
+    animate();
+  }
+
+  btnEnter.addEventListener('click', startExperience);
+  overlay.addEventListener('click', (e) => {
+      if(e.target === overlay) startExperience();
+  });
+
+  // Controles de audio
+  playBtn.addEventListener('click', () => {
+    if (audio.paused) {
+      audio.play();
+      playBtn.textContent = '⏸️';
+    } else {
+      audio.pause();
+      playBtn.textContent = '▶️';
+    }
+  });
+
+  audio.addEventListener('timeupdate', () => {
+    if (audio.duration) {
+      const percent = (audio.currentTime / audio.duration) * 100;
+      progressBar.style.width = percent + '%';
+      
+      const curMins = Math.floor(audio.currentTime / 60);
+      const curSecs = Math.floor(audio.currentTime % 60).toString().padStart(2, '0');
+      const durMins = Math.floor(audio.duration / 60) || 0;
+      const durSecs = Math.floor(audio.duration % 60).toString().padStart(2, '0') || '00';
+      
+      timeDisplay.textContent = `${curMins}:${curSecs} / ${durMins}:${durSecs}`;
+    }
+  });
+
+  progressContainer.addEventListener('click', (e) => {
+    const rect = progressContainer.getBoundingClientRect();
+    const pos = (e.clientX - rect.left) / rect.width;
+    audio.currentTime = pos * audio.duration;
+  });
+
+</script>
+</body>
+</html>
